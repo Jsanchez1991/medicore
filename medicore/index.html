@@ -2900,6 +2900,7 @@ function renderHistorial() {
           <button class="h-btn primary" onclick="openConsultDetail('${c.id}')">📋 Ver detalle completo</button>
           <button class="h-btn" onclick="openConsultDetail('${c.id}');setTimeout(printReceta,400)">💊 Receta</button>
           <button class="h-btn" onclick="openConsultDetail('${c.id}');setTimeout(printConsultReport,400)">🖨️ PDF</button>
+          <button class="h-btn" onclick="openFacturaModal('${c.id}')">💰 Facturar</button>
         </div>
       </div>
     </div>`;
@@ -3681,8 +3682,11 @@ function renderFacturas() {
   </table>`;
 }
 
-function openFacturaModal() {
-  _facturaItems = [{ desc: '', cant: 1, precio: 0 }];
+function openFacturaModal(consultId) {
+  const consult = consultId ? DB.consultations.find(x => x.id === consultId) : null;
+  _facturaItems = consult
+    ? [{ desc: consult.tipo + (consult.diagnostico ? ' — ' + consult.diagnostico : ''), cant: 1, precio: 0 }]
+    : [{ desc: '', cant: 1, precio: 0 }];
   document.getElementById('f-fecha').value = new Date().toISOString().split('T')[0];
   document.getElementById('f-descuento').value = 0;
   document.getElementById('f-iva').value = 0;
@@ -3693,6 +3697,7 @@ function openFacturaModal() {
   const sel = document.getElementById('f-paciente');
   sel.innerHTML = '<option value="">— Seleccionar —</option>' +
     DB.patients.map(p => `<option value="${p.id}">${p.nombre} ${p.apellido}${p.cedula ? ' · ' + p.cedula : ''}</option>`).join('');
+  if (consult?.pacienteId) sel.value = consult.pacienteId;
 
   // Poblar catálogo de servicios
   const servSel = document.getElementById('f-servicio-select');
