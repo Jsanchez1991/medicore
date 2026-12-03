@@ -811,10 +811,20 @@
 
     <!-- PACIENTES VIEW -->
     <div class="view" id="view-pacientes">
-      <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
-        <button class="btn-ghost" onclick="filterPatients('all')" id="filter-all">Todos</button>
-        <button class="btn-ghost" onclick="filterPatients('active')" id="filter-active">Activos</button>
-        <button class="btn-ghost" onclick="filterPatients('new')" id="filter-new">Nuevos</button>
+      <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-ghost" onclick="filterPatients('all')" id="filter-all">Todos</button>
+          <button class="btn-ghost" onclick="filterPatients('active')" id="filter-active">Activos</button>
+          <button class="btn-ghost" onclick="filterPatients('new')" id="filter-new">Nuevos</button>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <input type="text" id="patients-smart-search" placeholder="🔍 Buscar nombre, cédula, teléfono o email..." oninput="handleSearch(this.value)" style="padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text1);min-width:260px;font-size:0.85rem;outline:none;">
+          <select id="patients-page-size" onchange="patientPageSize=Number(this.value);patientPage=1;renderPatients();" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text1);font-size:0.85rem;">
+            <option value="10">10 / pág</option>
+            <option value="25">25 / pág</option>
+            <option value="50">50 / pág</option>
+          </select>
+        </div>
       </div>
       <div class="card">
         <div class="card-header">
@@ -837,6 +847,7 @@
             <tbody id="patients-tbody"></tbody>
           </table>
         </div>
+        <div id="patients-pagination" style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid var(--border);font-size:0.85rem;color:var(--text2);flex-wrap:wrap;gap:10px;"></div>
       </div>
     </div>
 
@@ -2207,17 +2218,36 @@ function renderDashboard() {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 let patientFilter = 'all', searchQ = '';
 
+let patientPage = 1;
+let patientPageSize = 10;
+
 function renderPatients(pts) {
   let list = pts || DB.patients;
   if (!pts) {
     if (patientFilter==='active') list = list.filter(p=>p.estado==='activo');
     if (patientFilter==='new') list = list.filter(p=>p.estado==='nuevo');
-    if (searchQ) list = list.filter(p=>(p.nombre+' '+p.apellido+p.cedula).toLowerCase().includes(searchQ.toLowerCase()));
+    if (searchQ) {
+      const q = searchQ.toLowerCase().trim();
+      list = list.filter(p=>((p.nombre||'')+' '+(p.apellido||'')+' '+(p.cedula||'')+' '+(p.tel||'')+' '+(p.email||'')).toLowerCase().includes(q));
+    }
   }
-  document.getElementById('patient-count-label').textContent = `${list.length} paciente${list.length!==1?'s':''}`;
+  const total = list.length;
+  const totalPages = Math.max(1, Math.ceil(total / patientPageSize));
+  if (patientPage > totalPages) patientPage = totalPages;
+  const start = (patientPage - 1) * patientPageSize;
+  const paged = list.slice(start, start + patientPageSize);
+
+  document.getElementById('patient-count-label').textContent = `${total} paciente${total!==1?'s':''}`;
   const tbody = document.getElementById('patients-tbody');
-  if(list.length===0){ tbody.innerHTML=`<tr><td colspan="7"><div class="empty-state"><div class="icon">👥</div><p>No se encontraron pacientes</p></div></td></tr>`; return; }
-  tbody.innerHTML = list.map(p => {
+  const pagEl = document.getElementById('patients-pagination');
+
+  if(total===0){
+    tbody.innerHTML=`<tr><td colspan="7"><div class="empty-state"><div class="icon">👥</div><p>No se encontraron pacientes</p></div></td></tr>`;
+    if(pagEl) pagEl.innerHTML = '';
+    return;
+  }
+
+  tbody.innerHTML = paged.map(p => {
     const col = COLORS[DB.patients.indexOf(p)%COLORS.length];
     const lastC = DB.consultations.filter(c=>c.pacienteId===p.id).sort((a,b)=>new Date(b.fecha)-new Date(a.fecha))[0];
     return `<tr onclick="openDetail('${p.id}')">
@@ -2232,10 +2262,21 @@ function renderPatients(pts) {
       </div></td>
     </tr>`;
   }).join('');
+
+  if (pagEl) {
+    pagEl.innerHTML = `
+      <span>Mostrando ${start + 1}–${Math.min(start + patientPageSize, total)} de ${total}</span>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="btn-ghost" ${patientPage<=1?'disabled style="opacity:0.4;cursor:not-allowed;"':''} onclick="patientPage--;renderPatients();">← Anterior</button>
+        <span>Página ${patientPage} de ${totalPages}</span>
+        <button class="btn-ghost" ${patientPage>=totalPages?'disabled style="opacity:0.4;cursor:not-allowed;"':''} onclick="patientPage++;renderPatients();">Siguiente →</button>
+      </div>
+    `;
+  }
 }
 
-function filterPatients(f) { patientFilter=f; renderPatients(); }
-function handleSearch(v) { searchQ=v; if(currentView==='pacientes') renderPatients(); }
+function filterPatients(f) { patientFilter=f; patientPage=1; renderPatients(); }
+function handleSearch(v) { searchQ=v; patientPage=1; if(currentView==='pacientes') renderPatients(); }
 
 // Abre el formulario de edición desde el expediente y regresa al detalle al guardar
 let _detailReturnId = null;
