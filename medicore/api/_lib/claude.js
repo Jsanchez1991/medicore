@@ -1,8 +1,9 @@
-﻿require('dotenv').config();
-const Anthropic = require('@anthropic-ai/sdk');
+require('dotenv').config();
+const axios = require('axios');
 const sb = require('./supabase');
 
-const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
+const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
 
 function buildSystemPrompt() {
   const today = new Date().toLocaleDateString('es-EC', {
@@ -206,46 +207,69 @@ async function runTool(name, input, phone) {
   }
 }
 
+function toOpenAITools(anthropicTools) {
+  return anthropicTools.map(t => ({
+    type: 'function',
+    function: {
+      name: t.name,
+      description: t.description,
+      parameters: t.input_schema
+    }
+  }));
+}
+
+async function callOpenAI(messages, openAITools) {
+  if (!OPENAI_API_KEY) {
+    throw new Error('Falta configurar OPENAI_API_KEY');
+  }
+  const { data } = await axios.post(
+    'https://api.openai.com/v1/chat/completions',
+    {
+      model: OPENAI_MODEL,
+      max_tokens: 1024,
+      messages: [{ role: 'system', content: buildSystemPrompt() }, ...messages],
+      tools: openAITools
+    },
+    {
+      headers: {
+        'Authorization': `Bearer ${OPENAI_API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      timeout: 30000
+    }
+  );
+  return data.choices[0].message;
+}
+
 async function chat(session, userMessage) {
-  // Add user message
   session.history.push({ role: 'user', content: userMessage });
-  // Keep last 20 messages
   if (session.history.length > 20) session.history = session.history.slice(-20);
 
-  let response = await client.messages.create({
-    model: 'claude-haiku-4-5',
-    max_tokens: 1024,
-    system: buildSystemPrompt(),
-    tools,
-    messages: session.history
-  });
+  const openAITools = toOpenAITools(tools);
+  let assistantMsg = await callOpenAI(session.history, openAITools);
 
-  // Tool use loop
-  while (response.stop_reason === 'tool_use') {
-    const toolBlock = response.content.find(b => b.type === 'tool_use');
-    console.log(`ðŸ”§ Tool: ${toolBlock.name}`, toolBlock.input);
-    const toolResult = await runTool(toolBlock.name, toolBlock.input, session.phone);
-    console.log(`ðŸ“¦ Result: ${toolResult.slice(0, 100)}`);
+  while (assistantMsg.tool_calls && assistantMsg.tool_calls.length > 0) {
+    session.history.push(assistantMsg);
 
-    session.history.push({ role: 'assistant', content: response.content });
-    session.history.push({
-      role: 'user',
-      content: [{ type: 'tool_result', tool_use_id: toolBlock.id, content: toolResult }]
-    });
+    for (const tc of assistantMsg.tool_calls) {
+      const fnName = tc.function.name;
+      const fnArgs = JSON.parse(tc.function.arguments || '{}');
+      console.log(`🔧 Tool: ${fnName}`, fnArgs);
+      const toolResult = await runTool(fnName, fnArgs, session.phone);
+      console.log(`📦 Result: ${toolResult.slice(0, 100)}`);
 
-    response = await client.messages.create({
-      model: 'claude-haiku-4-5',
-      max_tokens: 1024,
-      system: buildSystemPrompt(),
-      tools,
-      messages: session.history
-    });
+      session.history.push({
+        role: 'tool',
+        tool_call_id: tc.id,
+        content: toolResult
+      });
+    }
+
+    assistantMsg = await callOpenAI(session.history, openAITools);
   }
 
-  const text = response.content.find(b => b.type === 'text')?.text
-    || 'Disculpe, hubo un inconveniente. Por favor intente de nuevo.';
-
-  session.history.push({ role: 'assistant', content: response.content });
+  const text = assistantMsg.content || 'Disculpe, hubo un inconveniente. Por favor intente de nuevo.';
+  session.history.push({ role: 'assistant', content: text });
   return text;
 }
 
