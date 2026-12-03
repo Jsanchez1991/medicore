@@ -1956,7 +1956,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // NAVIGATION
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-const viewTitles = { dashboard:'Dashboard', pacientes:'Gestión de Pacientes', agenda:'Agenda & Citas', historial:'Historial Médico', facturacion:'Facturación', reportes:'Reportes', configuracion:'Configuración' };
+const viewTitles = { dashboard:'Dashboard', pacientes:'Gestión de Pacientes', agenda:'Agenda & Citas', whatsapp:'WhatsApp Inbox', historial:'Historial Médico', facturacion:'Facturación', reportes:'Reportes', configuracion:'Configuración' };
 let currentView = 'dashboard';
 
 function navigate(view) {
@@ -1965,7 +1965,7 @@ function navigate(view) {
   document.getElementById('view-'+view).classList.add('active');
   document.querySelectorAll('.nav-item').forEach(n => { if(n.textContent.trim().toLowerCase().includes(viewTitles[view].split(' ')[0].toLowerCase())) n.classList.add('active'); });
   // Fix active nav
-  const navMap = { dashboard:0, pacientes:1, agenda:2, historial:3, facturacion:4, reportes:5, configuracion:6 };
+  const navMap = { dashboard:0, pacientes:1, agenda:2, whatsapp:3, historial:4, facturacion:5, reportes:6, configuracion:7 };
   document.querySelectorAll('.nav-item')[navMap[view]]?.classList.add('active');
   document.getElementById('page-title').textContent = viewTitles[view];
   currentView = view;
