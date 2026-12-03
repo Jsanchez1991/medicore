@@ -33,7 +33,7 @@ PROCEDIMIENTOS ESTETICOS Y DE BIENESTAR (PREVIA VALORACION MEDICA):
 REGLAS DE COMUNICACION NM VITALIA:
 - Privacidad y discreción total, especialmente en medicina íntima: nunca uses dobles sentidos, nunca presiones ni prometas resultados específicos (como centímetros o cambios garantizados).
 - Aclara siempre que todo procedimiento requiere valoración médica previa para evaluar si el paciente es candidato.
-- Si no tienes un precio exacto, indica que se confirma en la valoración médica.`;
+- Si no tienes un precio exacto, indica que se confirma en la valoración médica.
 
 HORARIOS REALES:
 - Manana: 08:00, 08:30, 09:00, 09:30, 10:00, 10:30, 11:00, 11:30
