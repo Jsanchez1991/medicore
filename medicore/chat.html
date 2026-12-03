@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NM Vitalia — WhatsApp Inbox</title>
+  <link rel="icon" type="image/png" href="icon-512.png" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-client.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { height: 100vh; display: flex; background: #111b21; color: #e9edef; overflow: hidden; }
+    /* Sidebar */
+    .sidebar { width: 340px; min-width: 280px; background: #111b21; border-right: 1px solid #222e35; display: flex; flex-direction: column; }
+    .sidebar-header { padding: 14px 16px; background: #202c33; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #222e35; }
+    .sidebar-header h1 { font-size: 16px; font-weight: 600; color: #e9edef; }
+    .back-link { color: #00a884; text-decoration: none; font-size: 13px; }
+    .search-box { padding: 8px 12px; background: #111b21; border-bottom: 1px solid #222e35; }
+    .search-box input { width: 100%; padding: 8px 12px; border-radius: 8px; border: none; background: #202c33; color: #e9edef; font-size: 14px; outline: none; }
+    .chat-list { flex: 1; overflow-y: auto; }
+    .chat-item { padding: 12px 16px; border-bottom: 1px solid #222e35; cursor: pointer; display: flex; flex-direction: column; gap: 4px; transition: background 0.15s; }
+    .chat-item:hover, .chat-item.active { background: #2a3942; }
+    .chat-item-top { display: flex; justify-content: space-between; align-items: center; }
+    .chat-name { font-weight: 600; font-size: 15px; color: #e9edef; }
+    .chat-time { font-size: 11px; color: #8696a0; }
+    .chat-item-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .chat-preview { font-size: 13px; color: #8696a0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+    .badge { font-size: 11px; padding: 2px 7px; border-radius: 10px; font-weight: 600; }
+    .badge-bot { background: #005c4b; color: #d9fdd3; }
+    .badge-human { background: #6b4c1e; color: #fde68a; }
+
+    /* Main chat area */
+    .main { flex: 1; display: flex; flex-direction: column; background: #0b141a; }
+    .chat-header { padding: 12px 18px; background: #202c33; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #222e35; min-height: 60px; }
+    .chat-header-info { display: flex; flex-direction: column; }
+    .chat-header-name { font-size: 16px; font-weight: 600; }
+    .chat-header-phone { font-size: 12px; color: #8696a0; }
+    .toggle-btn { padding: 8px 14px; border-radius: 8px; border: none; cursor: pointer; font-size: 13px; font-weight: 600; transition: opacity 0.15s; }
+    .toggle-btn:hover { opacity: 0.9; }
+    .btn-bot-on { background: #00a884; color: #111b21; }
+    .btn-bot-off { background: #eab308; color: #111b21; }
+
+    .messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .empty-state { flex: 1; display: flex; align-items: center; justify-content: center; color: #8696a0; font-size: 15px; }
+    .msg { max-width: 68%; padding: 8px 12px; border-radius: 8px; font-size: 14px; line-height: 1.4; word-wrap: break-word; white-space: pre-wrap; }
+    .msg-in { align-self: flex-start; background: #202c33; color: #e9edef; border-top-left-radius: 0; }
+    .msg-out { align-self: flex-end; background: #005c4b; color: #e9edef; border-top-right-radius: 0; }
+    .msg-meta { font-size: 10px; color: #aebac1; margin-top: 4px; text-align: right; }
+
+    .composer { padding: 12px 16px; background: #202c33; display: flex; gap: 10px; align-items: center; }
+    .composer input { flex: 1; padding: 11px 14px; border-radius: 8px; border: none; background: #2a3942; color: #e9edef; font-size: 14px; outline: none; }
+    .composer button { padding: 10px 18px; border-radius: 8px; border: none; background: #00a884; color: #111b21; font-weight: 600; cursor: pointer; }
+    .composer button:disabled { opacity: 0.4; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1>💬 WhatsApp Inbox</h1>
+      <a href="index.html" class="back-link">← MediCore</a>
+    </div>
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="Buscar por nombre o teléfono..." oninput="renderChatList()" />
+    </div>
+    <div class="chat-list" id="chatList"></div>
+  </aside>
+
+  <main class="main">
+    <div class="chat-header" id="chatHeader" style="display:none;">
+      <div class="chat-header-info">
+        <span class="chat-header-name" id="activeName"></span>
+        <span class="chat-header-phone" id="activePhone"></span>
+      </div>
+      <button class="toggle-btn" id="toggleBotBtn" onclick="toggleBot()"></button>
+    </div>
+
+    <div class="messages" id="messagesBox">
+      <div class="empty-state">Selecciona un chat para ver la conversación</div>
+    </div>
+
+    <form class="composer" id="composerForm" style="display:none;" onsubmit="sendMessage(event)">
+      <input type="text" id="msgInput" placeholder="Escribe un mensaje (pausará el bot automáticamente)..." autocomplete="off" />
+      <button type="submit" id="sendBtn">Enviar</button>
+    </form>
+  </main>
+
+  <script>
+    let chats = [];
+    let activePhone = null;
+
+    async function loadChats() {
+      const { data } = await sb
+        .from('whatsapp_chats')
+        .select('*')
+        .order('last_message_at', { ascending: false });
+      chats = data || [];
+      renderChatList();
+      if (activePhone) updateHeader();
+    }
+
+    function renderChatList() {
+      const q = document.getElementById('searchInput').value.toLowerCase();
+      const box = document.getElementById('chatList');
+      const filtered = chats.filter(c =>
+        (c.name || '').toLowerCase().includes(q) || c.phone.includes(q)
+      );
+
+      box.innerHTML = filtered.map(c => {
+        const time = new Date(c.last_message_at).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' });
+        const badge = c.bot_active
+          ? '<span class="badge badge-bot">🤖 Bot</span>'
+          : '<span class="badge badge-human">👤 Humano</span>';
+        return `
+          <div class="chat-item ${c.phone === activePhone ? 'active' : ''}" onclick="selectChat('${c.phone}')">
+            <div class="chat-item-top">
+              <span class="chat-name">${c.name || c.phone}</span>
+              <span class="chat-time">${time}</span>
+            </div>
+            <div class="chat-item-bottom">
+              <span class="chat-preview">${c.last_message || ''}</span>
+              ${badge}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function selectChat(phone) {
+      activePhone = phone;
+      document.getElementById('chatHeader').style.display = 'flex';
+      document.getElementById('composerForm').style.display = 'flex';
+      renderChatList();
+      updateHeader();
+      await loadMessages(phone);
+    }
+
+    function updateHeader() {
+      const chat = chats.find(c => c.phone === activePhone);
+      if (!chat) return;
+      document.getElementById('activeName').textContent = chat.name || chat.phone;
+      document.getElementById('activePhone').textContent = '+' + chat.phone;
+      const btn = document.getElementById('toggleBotBtn');
+      if (chat.bot_active) {
+        btn.textContent = '🤖 Bot Activo (clic para pausar)';
+        btn.className = 'toggle-btn btn-bot-on';
+      } else {
+        btn.textContent = '👤 Modo Humano (clic para activar Bot)';
+        btn.className = 'toggle-btn btn-bot-off';
+      }
+    }
+
+    async function loadMessages(phone) {
+      const { data } = await sb
+        .from('whatsapp_messages')
+        .select('*')
+        .eq('phone', phone)
+        .order('created_at', { ascending: true });
+
+      const box = document.getElementById('messagesBox');
+      box.innerHTML = (data || []).map(m => {
+        const time = new Date(m.created_at).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' });
+        const who = m.sender === 'bot' ? '🤖 Bot · ' : m.sender === 'human' ? '👤 Tú · ' : '';
+        return `
+          <div class="msg ${m.direction === 'in' ? 'msg-in' : 'msg-out'}">
+            ${escapeHtml(m.body || '')}
+            <div class="msg-meta">${who}${time}</div>
+          </div>
+        `;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function toggleBot() {
+      const chat = chats.find(c => c.phone === activePhone);
+      if (!chat) return;
+      const nextState = !chat.bot_active;
+      await fetch('/api/chat-action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'toggle_bot', phone: activePhone, active: nextState })
+      });
+      await loadChats();
+    }
+
+    async function sendMessage(e) {
+      e.preventDefault();
+      const input = document.getElementById('msgInput');
+      const text = input.value.trim();
+      if (!text || !activePhone) return;
+      input.value = '';
+      document.getElementById('sendBtn').disabled = true;
+      try {
+        await fetch('/api/chat-action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'send', phone: activePhone, text })
+        });
+      } finally {
+        document.getElementById('sendBtn').disabled = false;
+        input.focus();
+      }
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // Suscripción en tiempo real
+    sb.channel('inbox-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'whatsapp_chats' }, () => loadChats())
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'whatsapp_messages' }, (payload) => {
+        if (payload.new?.phone === activePhone) loadMessages(activePhone);
+      })
+      .subscribe();
+
+    loadChats();
+  </script>
+</body>
+</html>

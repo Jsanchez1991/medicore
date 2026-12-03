@@ -25,17 +25,23 @@ async function sendWhatsApp(to, text) {
 }
 
 // ── Typing indicator (Evolution API v2) ──
-async function sendTyping(to) {
+async function sendTyping(to, delayMs = 2000) {
   try {
     await axios.post(
       `${EVOLUTION_URL}/chat/sendPresence/${EVOLUTION_INSTANCE}`,
-      { number: to.replace(/\D/g, ''), delay: 1200, presence: 'composing' },
+      { number: to.replace(/\D/g, ''), delay: delayMs, presence: 'composing' },
       {
         headers: { 'apikey': EVOLUTION_API_KEY, 'Content-Type': 'application/json' },
         timeout: 5000
       }
     );
   } catch (_) {}
+}
+
+function humanDelay(text = '') {
+  // Simula tiempo de escritura natural (entre 1.5s y 4s según longitud)
+  const ms = Math.min(4000, Math.max(1500, text.length * 18));
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 // ── Extract phone + text from Evolution API v2 webhook payload ──
@@ -80,4 +86,4 @@ function parseMessage(body) {
   return { from, text };
 }
 
-module.exports = { sendWhatsApp, sendTyping, parseMessage, BOT_PHONE };
+module.exports = { sendWhatsApp, sendTyping, humanDelay, parseMessage, BOT_PHONE };
