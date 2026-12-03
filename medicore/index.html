@@ -697,7 +697,7 @@
       <div class="nav-item" onclick="navigate('agenda')">
         <span class="icon">📅</span> Agenda
       </div>
-      <div class="nav-item" onclick="window.location.href='chat.html'">
+      <div class="nav-item" onclick="navigate('whatsapp')">
         <span class="icon">💬</span> WhatsApp
       </div>
       <div class="nav-label" style="margin-top:20px;">Clínico</div>
@@ -841,6 +841,9 @@
     </div>
 
     <!-- AGENDA VIEW -->
+    <div class="view" id="view-whatsapp">
+      <iframe src="chat.html?embed=1" style="width:100%; height:calc(100vh - 120px); border:none; border-radius:12px;"></iframe>
+    </div>
     <div class="view" id="view-agenda">
       <div class="agenda-grid">
         <!-- Columna calendario -->
