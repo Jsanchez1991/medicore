@@ -83,6 +83,20 @@ async function getDoctorId() {
   throw new Error('Falta configurar DOCTOR_ID o DOCTOR_EMAIL para aislar esta instancia del bot.');
 }
 
+async function getClinicConfig() {
+  try {
+    const doctorId = await getDoctorId();
+    const { data } = await sb
+      .from('doctores')
+      .select('consultorio, direccion, horario, telefono')
+      .eq('id', doctorId)
+      .single();
+    return data || {};
+  } catch (_) {
+    return {};
+  }
+}
+
 // ── Buscar paciente por cédula ──
 async function getPatientByCedula(cedula) {
   const doctorId = await getDoctorId();
@@ -355,6 +369,7 @@ async function markReminderSent(citaId, type) {
 }
 
 module.exports = {
+  getClinicConfig,
   getPatientByCedula,
   getPatientByPhone,
   getAvailableSlots,

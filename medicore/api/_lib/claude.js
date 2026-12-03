@@ -5,19 +5,24 @@ const sb = require('./supabase');
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
 
-function buildSystemPrompt() {
+function buildSystemPrompt(clinicCfg = {}) {
   const today = new Date().toLocaleDateString('es-EC', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
   });
 
-  return `Eres el asistente virtual oficial de ${process.env.CLINIC_NAME || 'NM VITALIA — Centro Médico y de Especialidades'}. Atiendes pacientes por WhatsApp para informar sobre nuestros servicios, orientar con respeto y agendar, consultar o cancelar citas médicas.
+  const clinicName = clinicCfg.consultorio || process.env.CLINIC_NAME || 'NM VITALIA — Centro Médico y de Especialidades';
+  const clinicSchedule = clinicCfg.horario || process.env.CLINIC_SCHEDULE || 'Lunes a viernes';
+  const clinicAddress = clinicCfg.direccion || process.env.CLINIC_ADDRESS || 'Consultar en recepción';
+  const clinicPhone = clinicCfg.telefono || '+593 96 721 1960';
+
+  return `Eres el asistente virtual oficial de ${clinicName}. Atiendes pacientes por WhatsApp para informar sobre nuestros servicios, orientar con respeto y agendar, consultar o cancelar citas médicas.
 
 INFORMACION DE LA INSTITUCION:
-- Nombre: ${process.env.CLINIC_NAME || 'NM VITALIA — Centro Médico y de Especialidades'}
+- Nombre: ${clinicName}
 - Directora médica: Dra. Nathaly Manzo García (Médica General y Estética, Magíster en Gestión de los Servicios de la Salud)
-- Instagram: @dranathalymanzo | WhatsApp: +593 96 721 1960
-- Horario de atencion: ${process.env.CLINIC_SCHEDULE || 'Lunes a viernes'}
-- Direccion: ${process.env.CLINIC_ADDRESS || 'Consultar en recepción'}
+- Instagram: @dranathalymanzo | WhatsApp: ${clinicPhone}
+- Horario de atencion: ${clinicSchedule}
+- Direccion: ${clinicAddress}
 - Fecha actual: ${today}
 ${process.env.CLINIC_PRICE ? `- Valor de la consulta: ${process.env.CLINIC_PRICE}` : ''}
 
@@ -240,7 +245,7 @@ function toOpenAITools(anthropicTools) {
   }));
 }
 
-async function callOpenAI(messages, openAITools) {
+async function callOpenAI(messages, openAITools, systemPrompt) {
   if (!OPENAI_API_KEY) {
     throw new Error('Falta configurar OPENAI_API_KEY');
   }
@@ -249,7 +254,7 @@ async function callOpenAI(messages, openAITools) {
     {
       model: OPENAI_MODEL,
       max_tokens: 1024,
-      messages: [{ role: 'system', content: buildSystemPrompt() }, ...messages],
+      messages: [{ role: 'system', content: systemPrompt }, ...messages],
       tools: openAITools
     },
     {
@@ -267,8 +272,10 @@ async function chat(session, userMessage) {
   session.history.push({ role: 'user', content: userMessage });
   if (session.history.length > 20) session.history = session.history.slice(-20);
 
+  const clinicCfg = await sb.getClinicConfig();
+  const systemPrompt = buildSystemPrompt(clinicCfg);
   const openAITools = toOpenAITools(tools);
-  let assistantMsg = await callOpenAI(session.history, openAITools);
+  let assistantMsg = await callOpenAI(session.history, openAITools, systemPrompt);
 
   while (assistantMsg.tool_calls && assistantMsg.tool_calls.length > 0) {
     session.history.push(assistantMsg);
@@ -287,7 +294,7 @@ async function chat(session, userMessage) {
       });
     }
 
-    assistantMsg = await callOpenAI(session.history, openAITools);
+    assistantMsg = await callOpenAI(session.history, openAITools, systemPrompt);
   }
 
   const text = assistantMsg.content || 'Disculpe, hubo un inconveniente. Por favor intente de nuevo.';
