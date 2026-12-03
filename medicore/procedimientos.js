@@ -112,4 +112,26 @@ const PROCEDIMIENTOS_ESTETICOS = [
       { nombre: "Cirugía post-bariátrica", tecnicas: ["Abdominoplastia post-bariátrica","Body lift","Braquioplastia post-bariátrica"] },
     ]
   },
+  {
+    categoria: "NM Vitalia — Estética & Bienestar",
+    icono: "✨",
+    items: [
+      { nombre: "Consulta estética", tecnicas: ["Valoración médica inicial"] },
+      { nombre: "Armonización facial", tecnicas: ["Ácido hialurónico","Plan personalizado"] },
+      { nombre: "Botox full face", tecnicas: ["Toxina botulínica"] },
+      { nombre: "Baby botox", tecnicas: ["Microdosis preventiva"] },
+      { nombre: "Rinomodelación", tecnicas: ["Ácido hialurónico"] },
+      { nombre: "Aumento de labios", tecnicas: ["Ácido hialurónico","Perfilado e hidratación"] },
+      { nombre: "Limpieza facial", tecnicas: ["Profunda","Hidratación facial"] },
+      { nombre: "Cauterización de verrugas y lunares", tecnicas: ["Electrocauterización","Valoración previa"] },
+      { nombre: "Despigmentación zona íntima", tecnicas: ["Peeling íntimo","Láser"] },
+      { nombre: "Relleno de surcos nasogenianos", tecnicas: ["Ácido hialurónico"] },
+      { nombre: "Hilos tensores", tecnicas: ["PDO","Espiculados"] },
+      { nombre: "Hiperhidrosis", tecnicas: ["Toxina botulínica axilar/palmar"] },
+      { nombre: "Sonrisa gingival", tecnicas: ["Toxina botulínica"] },
+      { nombre: "Tratamiento para várices", tecnicas: ["Escleroterapia"] },
+      { nombre: "Sueroterapia detox", tecnicas: ["Endovenosa"] },
+      { nombre: "Megadosis vitamina C", tecnicas: ["Endovenosa"] },
+    ]
+  },
 ];
