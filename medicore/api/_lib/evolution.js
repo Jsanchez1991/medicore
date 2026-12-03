@@ -71,6 +71,26 @@ async function fetchMediaDataUrl(msgKey, mimetype = 'application/octet-stream') 
   return null;
 }
 
+// ── Connection state & QR code (Evolution API v2) ──
+async function getConnectionState() {
+  const { data } = await axios.get(
+    `${EVOLUTION_URL}/instance/connectionState/${EVOLUTION_INSTANCE}`,
+    { headers: { 'apikey': EVOLUTION_API_KEY }, timeout: 10000 }
+  );
+  return data?.instance?.state || data?.state || 'close';
+}
+
+async function getQrCode() {
+  const { data } = await axios.get(
+    `${EVOLUTION_URL}/instance/connect/${EVOLUTION_INSTANCE}`,
+    { headers: { 'apikey': EVOLUTION_API_KEY }, timeout: 15000 }
+  );
+  return {
+    base64: data?.base64 || null,
+    code: data?.code || null
+  };
+}
+
 // ── Typing indicator (Evolution API v2) ──
 async function sendTyping(to, delayMs = 2000) {
   try {
@@ -150,4 +170,4 @@ function parseMessage(body) {
   return { from, text: caption, type, mimetype, msgKey: key };
 }
 
-module.exports = { sendWhatsApp, sendMedia, sendAudio, fetchMediaDataUrl, sendTyping, humanDelay, parseMessage, BOT_PHONE };
+module.exports = { sendWhatsApp, sendMedia, sendAudio, fetchMediaDataUrl, getConnectionState, getQrCode, sendTyping, humanDelay, parseMessage, BOT_PHONE };

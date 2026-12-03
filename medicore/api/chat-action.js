@@ -1,7 +1,26 @@
-const { sendWhatsApp, sendMedia, sendAudio, sendTyping } = require('./_lib/evolution');
+const { sendWhatsApp, sendMedia, sendAudio, getConnectionState, getQrCode, sendTyping } = require('./_lib/evolution');
 const { setBotActive, saveMessage } = require('./_lib/inbox');
 
 module.exports = async function handler(req, res) {
+  if (req.method === 'GET') {
+    try {
+      const action = req.query?.action;
+      if (action === 'status') {
+        const state = await getConnectionState();
+        return res.status(200).json({ ok: true, state });
+      }
+      if (action === 'connect_qr') {
+        const state = await getConnectionState();
+        if (state === 'open') return res.status(200).json({ ok: true, state: 'open' });
+        const qr = await getQrCode();
+        return res.status(200).json({ ok: true, state, ...qr });
+      }
+      return res.status(400).json({ error: 'action inválida' });
+    } catch (e) {
+      return res.status(500).json({ error: e.message });
+    }
+  }
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
