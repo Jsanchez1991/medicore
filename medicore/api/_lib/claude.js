@@ -112,7 +112,7 @@ const tools = [
         hora:             { type: 'string', description: 'Hora en formato HH:MM (ej: 09:00)' },
         motivo:           { type: 'string', description: 'Motivo de la consulta' }
       },
-      required: ['nombre', 'telefono', 'fecha', 'hora', 'motivo']
+      required: ['nombre', 'fecha', 'hora', 'motivo']
     }
   },
   {
@@ -167,12 +167,18 @@ async function runTool(name, input, phone) {
 
       case 'get_available_slots': {
         const slots = await sb.getAvailableSlots(input.fecha_inicio, input.fecha_fin);
-        const hasAvailable = slots.some(day => day.estado === 'disponible' && day.disponibles?.length);
+        const diasConNombre = slots.map(day => ({
+          ...day,
+          dia_semana: day.fecha
+            ? new Date(day.fecha + 'T12:00:00').toLocaleDateString('es-EC', { weekday: 'long' })
+            : undefined
+        }));
+        const hasAvailable = diasConNombre.some(day => day.estado === 'disponible' && day.disponibles?.length);
         return JSON.stringify({
           hay_disponibilidad: hasAvailable,
-          dias: slots,
+          dias: diasConNombre,
           instrucciones: hasAvailable
-            ? 'Ofrece solo horas dentro de disponibles. Explica brevemente dias bloqueados, no laborables o llenos si son relevantes.'
+            ? 'Usa exactamente el campo dia_semana y fecha tal como vienen. Ofrece solo horas dentro de disponibles.'
             : 'No hay horas libres en este rango. Explica el motivo por dia y sugiere revisar otros dias.'
         });
       }
@@ -183,7 +189,7 @@ async function runTool(name, input, phone) {
           cedula:           input.cedula           || null,
           fecha_nacimiento: input.fecha_nacimiento || null,
           sexo:             input.sexo             || null,
-          telefono:         input.telefono         || phone
+          telefono:         phone || input.telefono
         });
         return JSON.stringify({ exito: true, cita_id: result.cita?.id, paciente: result.paciente?.nombre });
       }
