@@ -24,6 +24,53 @@ async function sendWhatsApp(to, text) {
   }
 }
 
+// ── Send Media (image / document / video) ──
+async function sendMedia(to, { mediatype, media, caption = '', fileName = 'archivo' }) {
+  const phone = to.replace(/\D/g, '');
+  await axios.post(
+    `${EVOLUTION_URL}/message/sendMedia/${EVOLUTION_INSTANCE}`,
+    { number: phone, mediatype, media, caption, fileName },
+    {
+      headers: { 'apikey': EVOLUTION_API_KEY, 'Content-Type': 'application/json' },
+      timeout: 30000
+    }
+  );
+}
+
+// ── Send WhatsApp Audio (voice note) ──
+async function sendAudio(to, audioBase64OrUrl) {
+  const phone = to.replace(/\D/g, '');
+  await axios.post(
+    `${EVOLUTION_URL}/message/sendWhatsAppAudio/${EVOLUTION_INSTANCE}`,
+    { number: phone, audio: audioBase64OrUrl },
+    {
+      headers: { 'apikey': EVOLUTION_API_KEY, 'Content-Type': 'application/json' },
+      timeout: 30000
+    }
+  );
+}
+
+// ── Download incoming media as base64 data URL from Evolution API ──
+async function fetchMediaDataUrl(msgKey, mimetype = 'application/octet-stream') {
+  try {
+    const { data } = await axios.post(
+      `${EVOLUTION_URL}/chat/getBase64FromMediaMessage/${EVOLUTION_INSTANCE}`,
+      { message: { key: msgKey }, convertToMp4: false },
+      {
+        headers: { 'apikey': EVOLUTION_API_KEY, 'Content-Type': 'application/json' },
+        timeout: 20000
+      }
+    );
+    if (data?.base64) {
+      const mime = data.mimetype || mimetype;
+      return `data:${mime};base64,${data.base64}`;
+    }
+  } catch (e) {
+    console.warn('⚠️  fetchMediaDataUrl:', e.message);
+  }
+  return null;
+}
+
 // ── Typing indicator (Evolution API v2) ──
 async function sendTyping(to, delayMs = 2000) {
   try {
@@ -76,14 +123,31 @@ function parseMessage(body) {
 
   if (!from || from === BOT_PHONE) return null;
 
-  const text =
-    msg.message?.conversation ||
-    msg.message?.extendedTextMessage?.text ||
-    null;
+  const m = msg.message || {};
+  const text = m.conversation || m.extendedTextMessage?.text || null;
 
-  if (!text || typeof text !== 'string' || text.trim() === '') return null;
+  let type = 'text';
+  let caption = text || '';
+  let mimetype = null;
 
-  return { from, text };
+  if (m.imageMessage) {
+    type = 'image';
+    caption = m.imageMessage.caption || '';
+    mimetype = m.imageMessage.mimetype || 'image/jpeg';
+  } else if (m.audioMessage) {
+    type = 'audio';
+    mimetype = m.audioMessage.mimetype || 'audio/ogg';
+  } else if (m.documentMessage) {
+    type = 'document';
+    caption = m.documentMessage.fileName || m.documentMessage.caption || 'Documento';
+    mimetype = m.documentMessage.mimetype || 'application/pdf';
+  }
+
+  if (type === 'text' && (!text || typeof text !== 'string' || text.trim() === '')) {
+    return null;
+  }
+
+  return { from, text: caption, type, mimetype, msgKey: key };
 }
 
-module.exports = { sendWhatsApp, sendTyping, humanDelay, parseMessage, BOT_PHONE };
+module.exports = { sendWhatsApp, sendMedia, sendAudio, fetchMediaDataUrl, sendTyping, humanDelay, parseMessage, BOT_PHONE };

@@ -1,4 +1,4 @@
-const { sendWhatsApp, sendTyping } = require('./_lib/evolution');
+const { sendWhatsApp, sendMedia, sendAudio, sendTyping } = require('./_lib/evolution');
 const { setBotActive, saveMessage } = require('./_lib/inbox');
 
 module.exports = async function handler(req, res) {
@@ -6,7 +6,7 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { action, phone, text, active } = req.body || {};
+  const { action, phone, text, active, mediatype, media, fileName, caption } = req.body || {};
   if (!phone) {
     return res.status(400).json({ error: 'phone requerido' });
   }
@@ -30,7 +30,43 @@ module.exports = async function handler(req, res) {
         type: 'text',
         body: text.trim()
       });
-      // Al responder un humano, pausar el bot automáticamente en este chat
+      await setBotActive(phone, false);
+      return res.status(200).json({ ok: true, bot_active: false });
+    }
+
+    if (action === 'send_media') {
+      if (!media) return res.status(400).json({ error: 'media requerido' });
+      const rawBase64 = media.includes('base64,') ? media.split('base64,')[1] : media;
+      await sendMedia(phone, {
+        mediatype: mediatype || 'document',
+        media: rawBase64,
+        caption: caption || '',
+        fileName: fileName || 'archivo'
+      });
+      await saveMessage({
+        phone,
+        direction: 'out',
+        sender: 'human',
+        type: mediatype === 'image' ? 'image' : 'document',
+        body: caption || fileName || 'Archivo',
+        mediaUrl: media
+      });
+      await setBotActive(phone, false);
+      return res.status(200).json({ ok: true, bot_active: false });
+    }
+
+    if (action === 'send_audio') {
+      if (!media) return res.status(400).json({ error: 'audio requerido' });
+      const rawBase64 = media.includes('base64,') ? media.split('base64,')[1] : media;
+      await sendAudio(phone, rawBase64);
+      await saveMessage({
+        phone,
+        direction: 'out',
+        sender: 'human',
+        type: 'audio',
+        body: 'Nota de voz',
+        mediaUrl: media
+      });
       await setBotActive(phone, false);
       return res.status(200).json({ ok: true, bot_active: false });
     }

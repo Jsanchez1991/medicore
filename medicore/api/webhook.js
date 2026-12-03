@@ -1,4 +1,4 @@
-const { sendWhatsApp, sendTyping, humanDelay, parseMessage, BOT_PHONE } = require('./_lib/evolution');
+const { sendWhatsApp, fetchMediaDataUrl, sendTyping, humanDelay, parseMessage, BOT_PHONE } = require('./_lib/evolution');
 const { getSession, saveSession } = require('./_lib/sessions');
 const { chat } = require('./_lib/claude');
 const { isBotActive, saveMessage } = require('./_lib/inbox');
@@ -23,19 +23,30 @@ module.exports = async function handler(req, res) {
     return res.status(200).json({ ok: true, skipped: true });
   }
 
-  const { from, text } = parsed;
+  const { from, text, type, mimetype, msgKey } = parsed;
   const pushName = req.body?.data?.pushName || null;
-  console.log(`📱 [${from}]: ${text}`);
+  console.log(`📱 [${from}] (${type}): ${text}`);
+
+  let mediaUrl = null;
+  if (type !== 'text' && msgKey) {
+    mediaUrl = await fetchMediaDataUrl(msgKey, mimetype);
+  }
 
   // Guardar mensaje entrante en el Inbox
   await saveMessage({
     phone: from,
     direction: 'in',
     sender: 'patient',
-    type: 'text',
+    type,
     body: text,
+    mediaUrl,
     name: pushName
   });
+
+  // Si es solo audio/imagen sin texto, no disparar OpenAI a menos que haya texto
+  if (type !== 'text' && !text) {
+    return res.status(200).json({ ok: true, mediaSaved: true });
+  }
 
   // Verificar si el bot está activo para este número
   const active = await isBotActive(from);
