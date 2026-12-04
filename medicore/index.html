@@ -4426,6 +4426,27 @@ async function sendCopilot(presetText) {
   }
   box.scrollTop = box.scrollHeight;
 }
+let _copilotRec = null;
+function toggleCopilotVoice() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { alert('Tu navegador no soporta dictado por voz. Usa Chrome o Edge.'); return; }
+  const btn = document.getElementById('copilot-mic-btn');
+  if (_copilotRec) { _copilotRec.stop(); return; }
+  _copilotRec = new SR();
+  _copilotRec.lang = 'es-EC';
+  _copilotRec.interimResults = false;
+  btn.style.background = '#DC2626'; btn.style.color = '#fff';
+  _copilotRec.onresult = (e) => {
+    const transcript = e.results[0][0].transcript;
+    if (transcript) sendCopilot(transcript);
+  };
+  _copilotRec.onend = () => {
+    _copilotRec = null;
+    btn.style.background = '#FAF7F2'; btn.style.color = '#5C4B3B';
+  };
+  _copilotRec.onerror = () => _copilotRec?.stop();
+  _copilotRec.start();
+}
 </script>
 
 <button onclick="toggleCopilot()" title="Asistente IA de la Doctora" style="position:fixed;bottom:22px;right:22px;z-index:999;background:linear-gradient(135deg,#8B6F47,#B68A46);color:#fff;border:none;border-radius:50px;padding:12px 18px;font-weight:600;font-size:0.85rem;box-shadow:0 6px 20px rgba(139,111,71,0.35);cursor:pointer;display:flex;align-items:center;gap:8px;">
@@ -4448,8 +4469,9 @@ async function sendCopilot(presetText) {
   <div id="copilot-msgs" style="flex:1;padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
     <div style="align-self:flex-start;background:#FFFFFF;border:1px solid #E8DFD3;color:#2C2520;padding:9px 12px;border-radius:10px;max-width:88%;font-size:0.82rem;">Hola Dra. Nathaly 👋 ¿En qué le ayudo hoy? Puedo revisar sus citas, facturación o redactar notas e indicaciones.</div>
   </div>
-  <form onsubmit="event.preventDefault();sendCopilot();" style="padding:10px;background:#FFFFFF;border-top:1px solid #E2D7C8;display:flex;gap:8px;">
-    <input id="copilot-input" type="text" placeholder="Pregúntame algo..." autocomplete="off" style="flex:1;padding:8px 12px;border-radius:8px;border:1px solid #E2D7C8;background:#FAF7F2;font-size:0.82rem;outline:none;">
+  <form onsubmit="event.preventDefault();sendCopilot();" style="padding:10px;background:#FFFFFF;border-top:1px solid #E2D7C8;display:flex;gap:6px;align-items:center;">
+    <button type="button" id="copilot-mic-btn" onclick="toggleCopilotVoice()" title="Hablar por voz" style="padding:8px 10px;border-radius:8px;border:1px solid #E2D7C8;background:#FAF7F2;color:#5C4B3B;cursor:pointer;font-size:0.9rem;">🎤</button>
+    <input id="copilot-input" type="text" placeholder="Escribe o habla..." autocomplete="off" style="flex:1;padding:8px 12px;border-radius:8px;border:1px solid #E2D7C8;background:#FAF7F2;font-size:0.82rem;outline:none;">
     <button type="submit" style="padding:8px 14px;border-radius:8px;border:none;background:#8B6F47;color:#fff;font-weight:600;font-size:0.82rem;cursor:pointer;">Enviar</button>
   </form>
 </div>
