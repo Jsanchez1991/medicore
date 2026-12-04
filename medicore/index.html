@@ -699,6 +699,7 @@
       </div>
       <div class="nav-item" onclick="navigate('whatsapp')">
         <span class="icon">💬</span> WhatsApp
+        <span class="nav-badge" id="badge-whatsapp" style="display:none;background:#dc2626;color:#fff;">0</span>
       </div>
       <div class="nav-label" style="margin-top:20px;">Clínico</div>
       <div class="nav-item" onclick="navigate('historial')">
@@ -1986,6 +1987,7 @@ function navigate(view) {
   if(view==='facturacion') renderFacturacion();
   if(view==='reportes') renderReportes();
   if(view==='configuracion') { document.getElementById('cfg-count').textContent = DB.patients.length; loadConfigForm(); }
+  if(view==='whatsapp' && typeof resetWaUnread === 'function') resetWaUnread();
   closeSidebar();
 }
 
@@ -4325,6 +4327,50 @@ if ('serviceWorker' in navigator) {
       .catch(err => console.error('Error al registrar SW', err));
   });
 }
+// ── Notificaciones en tiempo real (WhatsApp Inbox) ──
+let _waUnread = 0;
+function resetWaUnread() {
+  _waUnread = 0;
+  const b = document.getElementById('badge-whatsapp');
+  if (b) { b.textContent = '0'; b.style.display = 'none'; }
+}
+function playNotifChime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.25);
+  } catch (_) {}
+}
+(function initWaNotifications() {
+  if (typeof sb === 'undefined') return;
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().catch(() => {});
+  }
+  sb.channel('medicore-wa-notif')
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'whatsapp_messages' }, (payload) => {
+      const m = payload.new;
+      if (!m || m.direction !== 'in') return;
+      if (currentView !== 'whatsapp') {
+        _waUnread++;
+        const b = document.getElementById('badge-whatsapp');
+        if (b) { b.textContent = _waUnread; b.style.display = 'inline-block'; }
+      }
+      playNotifChime();
+      if (typeof showToast === 'function') {
+        showToast('info', '💬 Nuevo mensaje de WhatsApp', (m.body || 'Archivo adjunto').slice(0, 60));
+      }
+      if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+        new Notification('NM Vitalia — Nuevo WhatsApp', { body: (m.body || 'Archivo adjunto').slice(0, 80), icon: 'icon-512.png' });
+      }
+    })
+    .subscribe();
+})();
 </script>
 </body>
 </html>
