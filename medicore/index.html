@@ -4429,10 +4429,27 @@ async function sendCopilot(presetText) {
     _copilotHistory.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
     if (_copilotHistory.length > 10) _copilotHistory = _copilotHistory.slice(-10);
     document.getElementById(loadId).outerHTML = `<div style="align-self:flex-start;background:#FFFFFF;border:1px solid #E8DFD3;color:#2C2520;padding:9px 12px;border-radius:10px;max-width:88%;font-size:0.82rem;white-space:pre-wrap;">${reply.replace(/</g,'&lt;')}</div>`;
+    speakCopilot(reply);
   } catch (e) {
     document.getElementById(loadId).textContent = 'Error: ' + e.message;
   }
   box.scrollTop = box.scrollHeight;
+}
+let _copilotSpeak = true;
+function toggleCopilotSpeak() {
+  _copilotSpeak = !_copilotSpeak;
+  const btn = document.getElementById('copilot-speak-btn');
+  if (btn) btn.textContent = _copilotSpeak ? '🔊' : '🔇';
+  if (!_copilotSpeak && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+function speakCopilot(text) {
+  if (!_copilotSpeak || !('speechSynthesis' in window) || !text) return;
+  window.speechSynthesis.cancel();
+  const clean = text.replace(/[*_`#]/g, '');
+  const u = new SpeechSynthesisUtterance(clean);
+  u.lang = 'es-EC';
+  u.rate = 1.05;
+  window.speechSynthesis.speak(u);
 }
 let _copilotRec = null;
 function toggleCopilotVoice() {
@@ -4467,7 +4484,10 @@ function toggleCopilotVoice() {
       <div style="font-family:'Cormorant Garamond',serif;font-weight:700;font-size:1.05rem;color:#2C2520;">✨ Copiloto NM Vitalia</div>
       <div style="font-size:0.72rem;color:#7A6F64;">Asistente clínico y administrativo</div>
     </div>
-    <button onclick="toggleCopilot()" style="background:none;border:none;font-size:1.1rem;cursor:pointer;color:#7A6F64;">✕</button>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button id="copilot-speak-btn" onclick="toggleCopilotSpeak()" title="Activar/silenciar voz" style="background:none;border:none;font-size:1rem;cursor:pointer;">🔊</button>
+      <button onclick="toggleCopilot()" style="background:none;border:none;font-size:1.1rem;cursor:pointer;color:#7A6F64;">✕</button>
+    </div>
   </div>
   <div style="padding:8px 12px;display:flex;gap:6px;flex-wrap:wrap;background:#FFFFFF;border-bottom:1px solid #EFE7DC;">
     <button onclick="sendCopilot('¿Qué citas tengo hoy?')" style="font-size:0.72rem;padding:4px 8px;border-radius:12px;border:1px solid #E2D7C8;background:#FAF7F2;cursor:pointer;">📅 Citas de hoy</button>
