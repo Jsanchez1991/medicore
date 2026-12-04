@@ -4390,8 +4390,16 @@ function buildCopilotContext() {
     const p = (DB.patients || []).find(x => x.id === c.pacienteId);
     return { fecha: c.fecha, paciente: p ? `${p.nombre} ${p.apellido}` : '', tipo: c.tipo, diagnostico: c.diagnostico };
   });
+  const pacientes = (DB.patients || []).slice(0, 50).map(p => ({
+    nombre: `${p.nombre} ${p.apellido}`,
+    cedula: p.cedula,
+    tel: p.tel,
+    alergias: p.alergias || 'Ninguna',
+    estado: p.estado
+  }));
   return {
     totalPacientes: (DB.patients || []).length,
+    pacientes,
     citasHoy,
     totalFacturas: (DB.facturas || []).length,
     totalFacturado: Number(totalFacturado.toFixed(2)),
