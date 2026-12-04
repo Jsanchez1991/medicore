@@ -3936,12 +3936,17 @@ function renderReportes() {
   const maxAge=Math.max(...Object.values(ageGroups))||1;
   document.getElementById('age-dist').innerHTML=Object.entries(ageGroups).map(([g,v],i)=>`<div><div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:5px"><span style="color:var(--text2)">${g} años</span><span style="color:${COLORS[i]};font-weight:600">${v}</span></div><div class="progress-bar"><div class="progress-fill" style="width:${v/maxAge*100}%;background:${COLORS[i]}"></div></div></div>`).join('');
 
-  // Monthly chart
-  const mVals=[2,4,3,6,5,8,7,4,6,5,7,3];
+  // Monthly chart (real consultations of current year)
+  const currentYear = new Date().getFullYear();
+  const mVals = Array(12).fill(0);
+  DB.consultations.forEach(c => {
+    const d = new Date(c.fecha);
+    if (!isNaN(d) && d.getFullYear() === currentYear) mVals[d.getMonth()]++;
+  });
   const mEl=document.getElementById('monthly-chart');
   mEl.innerHTML='';
-  const mMax=Math.max(...mVals);
-  mVals.forEach((v,i)=>{ const col=document.createElement('div');col.className='bar-col';col.innerHTML=`<div class="bar" style="height:${Math.round(v/mMax*90)+10}px;background:${COLORS[i%COLORS.length]}44"></div><div class="bar-label" style="font-size:0.6rem">${months[i].slice(0,3)}</div>`;mEl.appendChild(col); });
+  const mMax=Math.max(...mVals, 1);
+  mVals.forEach((v,i)=>{ const col=document.createElement('div');col.className='bar-col';col.innerHTML=`<div class="bar" title="${months[i]}: ${v}" style="height:${Math.round(v/mMax*90)+10}px;background:${COLORS[i%COLORS.length]}44"></div><div class="bar-label" style="font-size:0.6rem">${months[i].slice(0,3)}</div>`;mEl.appendChild(col); });
 
   // Type distribution
   const types={};
