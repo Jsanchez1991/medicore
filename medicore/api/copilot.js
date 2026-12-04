@@ -2,6 +2,7 @@ const axios = require('axios');
 const { createClient } = require('@supabase/supabase-js');
 const { sendWhatsApp, sendTyping } = require('./_lib/evolution');
 const { saveMessage, setBotActive } = require('./_lib/inbox');
+const sbHelper = require('./_lib/supabase');
 
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
@@ -40,6 +41,45 @@ const tools = [
         required: ['phone', 'text']
       }
     }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'create_appointment_or_patient',
+      description: 'Crea una cita médica (y registra al paciente si es nuevo) en Supabase. Usar SOLO tras confirmación de la doctora.',
+      parameters: {
+        type: 'object',
+        properties: {
+          nombre: { type: 'string', description: 'Nombre completo del paciente' },
+          cedula: { type: 'string', description: 'Cédula del paciente' },
+          telefono: { type: 'string', description: 'Teléfono del paciente' },
+          fecha_nacimiento: { type: 'string', description: 'YYYY-MM-DD (opcional)' },
+          sexo: { type: 'string', description: 'Masculino o Femenino (opcional)' },
+          fecha: { type: 'string', description: 'Fecha de la cita YYYY-MM-DD' },
+          hora: { type: 'string', description: 'Hora HH:MM' },
+          motivo: { type: 'string', description: 'Motivo de la consulta' }
+        },
+        required: ['nombre', 'telefono', 'fecha', 'hora', 'motivo']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'create_consultation',
+      description: 'Registra una nueva consulta médica en el historial de un paciente existente.',
+      parameters: {
+        type: 'object',
+        properties: {
+          cedula: { type: 'string', description: 'Cédula del paciente' },
+          tipo: { type: 'string', description: 'Tipo de consulta (ej: Consulta estética, Control, Primera vez)' },
+          diagnostico: { type: 'string', description: 'Diagnóstico o motivo principal' },
+          notas: { type: 'string', description: 'Notas clínicas (opcional)' },
+          tratamiento: { type: 'string', description: 'Tratamiento o indicaciones (opcional)' }
+        },
+        required: ['cedula', 'tipo', 'diagnostico']
+      }
+    }
   }
 ];
 
@@ -74,6 +114,24 @@ async function runTool(name, args) {
     await saveMessage({ phone: clean, direction: 'out', sender: 'human', type: 'text', body: args.text });
     await setBotActive(clean, false);
     return JSON.stringify({ ok: true, enviado_a: clean });
+  }
+  if (name === 'create_appointment_or_patient') {
+    const result = await sbHelper.createAppointment(args);
+    return JSON.stringify({ ok: true, cita_id: result.cita?.id, paciente: result.paciente?.nombre });
+  }
+  if (name === 'create_consultation') {
+    const patient = await sbHelper.getPatientByCedula(args.cedula);
+    if (!patient) return JSON.stringify({ error: 'No se encontró paciente con esa cédula.' });
+    const { data, error } = await sb.from('consultas').insert({
+      paciente_id: patient.id,
+      fecha: new Date().toISOString().split('T')[0],
+      tipo: args.tipo,
+      diagnostico: args.diagnostico,
+      notas: args.notas || '',
+      tratamiento: args.tratamiento || ''
+    }).select('id').single();
+    if (error) return JSON.stringify({ error: error.message });
+    return JSON.stringify({ ok: true, consulta_id: data.id, paciente: `${patient.nombre} ${patient.apellido || ''}`.trim() });
   }
   return JSON.stringify({ error: 'Herramienta no encontrada' });
 }
